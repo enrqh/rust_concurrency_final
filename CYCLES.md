@@ -71,6 +71,142 @@ Out of the 18 tests, we could see that 7 of them failed. With this, we can exami
 
 3. `gap`
 
+    **Error:**
+
+            left: Some(Disconnected)
+        right: Some(Timeout)
+    
+    Looking at the two results, `Disconnect` signifies that the sending side of the channel has closed, while `Timeout` signifies that the channel is still open, but there are no jobs available.
+
+    The test expects the task manager to remain active during a temporary period with no jobs. However, instead of remaining active, the task manager terminates, and disconnects the channel, which clearly demonstrates the behavior described in issue 3.
+
+4. `cpu_budget_limits_expensive_tasks`
+
+    **Error:**
+
+        assertion failed: result.counters.peak_workers <= 2
+    
+    The test submits 7 jobs, with each job costing 35 units. Dividing the budget of 100 units by the cost of each of the jobs, we get roughly 2, which is the maximum number of jobs that can be reserved at the same time.
+
+    Despite this, the task manager dispatches all 7 of the 35 cost jobs at once, representing 245 units of committed resource demand, which is not reflected by the recorded budget. We are able to observe these behaviors by looking at the test output.
+
+    **Output:**
+
+        [0 ms] Producer: ARRIVE task  1 Io
+        [0 ms] Producer: ARRIVE task  2 Io
+        [0 ms] Producer: ARRIVE task  3 Io
+        [0 ms] Producer: ARRIVE task  4 Io
+        [0 ms] Manager: DISPATCH task  1 Io (20 ms, cost 35) | slots 1/8, budget 0/100
+        [0 ms] Producer: ARRIVE task  5 Io
+        [0 ms] Producer: ARRIVE task  6 Io
+        [0 ms] Producer: ARRIVE task  7 Io
+        [0 ms] Producer: DONE
+        [0 ms] Manager: DISPATCH task  2 Io (20 ms, cost 35) | slots 2/8, budget 0/100
+        [0 ms] Manager: DISPATCH task  3 Io (20 ms, cost 35) | slots 3/8, budget 0/100
+        [0 ms] Manager: DISPATCH task  4 Io (20 ms, cost 35) | slots 4/8, budget 0/100
+        [0 ms] Manager: DISPATCH task  5 Io (20 ms, cost 35) | slots 5/8, budget 0/100
+        [0 ms] Manager: DISPATCH task  6 Io (20 ms, cost 35) | slots 6/8, budget 0/100
+        [0 ms] Manager: DISPATCH task  7 Io (20 ms, cost 35) | slots 7/8, budget 0/100
+        [0 ms] Worker 2: START task  1 Io
+        [20 ms] Worker 2: END task  1 | slots 6/8, budget 0/100
+        [20 ms] Worker 2: START task  2 Io
+        [40 ms] Worker 2: END task  2 | slots 5/8, budget 0/100
+        [40 ms] Worker 1: START task  3 Io
+        [60 ms] Worker 1: END task  3 | slots 4/8, budget 0/100
+        [60 ms] Worker 1: START task  4 Io
+        [80 ms] Worker 1: END task  4 | slots 3/8, budget 0/100
+        [80 ms] Worker 6: START task  5 Io
+        [100 ms] Monitor: pending 0, assigned 2, running 1, budget 35, completed 4
+        [100 ms] Worker 6: END task  5 | slots 2/8, budget 0/100
+        [100 ms] Worker 6: START task  6 Io
+        [120 ms] Worker 6: END task  6 | slots 1/8, budget 0/100
+        [120 ms] Worker 6: START task  7 Io
+        [140 ms] Worker 6: END task  7 | slots 0/8, budget 0/100
+        [140 ms] Monitor: pending 0, assigned 0, running 0, budget 0, completed 7
+    
+    From the output, we can see that despite the 8 workers, every job is being executed by worker 1, leaving the remaining 7 workers idle. With this, we are able to observe the worker thread and budget issues described in issues 1 and 2 respectively.
+
+5. `producer_follows_a_scheduled_arrival_time`
+
+    **Error:**
+
+        index out of bounds: the len is 1 but the index is 1
+    
+    The test attempts to access a second task record, however, only one exists
+
+    **Output:**
+
+        [0 ms] Producer: ARRIVE task  1 Io
+        [0 ms] Manager: DISPATCH task  1 Io (20 ms, cost 10) | slots 1/8, budget 0/100
+        [0 ms] Worker 3: START task  1 Io
+        [20 ms] Worker 3: END task  1 | slots 0/8, budget 0/100
+        [20 ms] Monitor: pending 0, assigned 0, running 0, budget 0, completed 1
+    
+    From the output, we can see that the first task takes 20 ms to complete, after which the system stops. Though the error invokes an indexing issue, we know this is not really the cause, as we are not to edit the indexing of the test, or the producers arrival schedule. Instead, we must correct issues with the task managers termination conditions.
+
+6. `workers_accept_tasks_when_arrivals_are_slower_than_processing`
+
+    **Error:**
+
+        assertion `left == right` failed
+            left: 1
+        right: 3
+    
+    This test expects 3 completed job, however, only 1 is completed.
+
+    **Output:**
+
+        [0 ms] Producer: ARRIVE task  1 Io
+        [0 ms] Manager: DISPATCH task  1 Io (20 ms, cost 10) | slots 1/8, budget 0/100
+        [0 ms] Worker 2: START task  1 Io
+        [20 ms] Worker 2: END task  1 | slots 0/8, budget 0/100
+        [20 ms] Monitor: pending 0, assigned 0, running 0, budget 0, completed 1
+    
+    This error occurs when the time between job arrivals is longer than the time required for a job to be executed. This demonstrates how the current system cannot reliably handle intermittent workloads, which is part of what is described in issue 3.
+
+7. `wake`
+
+    **Error:**
+
+        called `Result::unwrap()` on an `Err` value: Timeout
+    
+    The purpose of this test is to verify that a newly arriving job can wake the manager when an already existing job can't fit within the remaining budget.
+
+    **Output:**
+
+        [0 ms] Producer: ARRIVE task  1 Io
+        [0 ms] Producer: ARRIVE task  2 Io
+        [0 ms] Manager: DISPATCH task  1 Io (20 ms, cost 60) | slots 1/8, budget 0/100
+        [0 ms] Manager: DISPATCH task  2 Io (20 ms, cost 60) | slots 2/8, budget 0/100
+    
+    From our output, we can see that two 60 unit jobs are immediately disaptched, instead of the 2nd job waiting until there is enough budget for it to be dispatched. 
+
+    The test times out waiting for a signal indicating that the manager encounters a blocked job, demonstrating that the managers wake up mechanism may not be the issue, and that the incorrect budget accounting is what prevents the job manager from entering the waiting state being tested here.
+
+**What have we gathered?**
+
+From examining all of the failing tests, we are able to see how several of the failures are a result of the same 3 underlying described in `README.md`. The current system is doing things like dispatching jobs without preoperly reserving budget, failing to reject certain invalid scheduling, and terminating prematurely when dealing with intemittent workloads. Additionally, from the `cpu_budget_limits_expensive_tasks` test, we observed how all 7 jobs were sequentially executed by a single worker thread, despite 7 more worker threads being available.
+
+Another important observation to make is that even though we've observed worker threads not executing jobs concurrently, the other 10 tests are passing, indicating the need for additional regression testing to verify concurrent execution of our jobs, which would in turn verify that our passing tests are indicating our job manager behaving correctly.
+
+Based on these observations, my current approach will be to prioritize correcting the following:
+
+- resource reservation, 
+- anager termination
+- worker thread synchronization, 
+
+before attempting to optimize the current scheduling algorithm.
+
+
+
+
+
+
+    
+
+
+
+
 
 
 
