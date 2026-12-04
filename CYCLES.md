@@ -20,7 +20,7 @@ Additionally, the dev of the current job manager implementation states in `READM
 
 # Step 2: Engagement 
 
-**12/3/26**
+## **12/3/26: Initial Engagement**
 
 To begin engaging with the repo, I first installed Rust in the terminal in order to be able to run the tests with the command `cargo test --all-targets`, in order to observe what they will tell us about the 3 complaints from `README.md`. With the information from the tests, we'll be able to have a solid starting point for fixing each of the 3 main issues.
 
@@ -191,11 +191,44 @@ Another important observation to make is that even though we've observed worker 
 
 Based on these observations, my current approach will be to prioritize correcting the following:
 
-- resource reservation, 
-- anager termination
-- worker thread synchronization, 
+- **resource reservation,** 
+- **manager termination**
+- **worker thread synchronization,**
 
 before attempting to optimize the current scheduling algorithm.
+
+## **12/4/26: Budget Reservation**
+
+### **Attempt**
+
+Looking in at the manager implementation in `solution.rs`, the 3 functions that deal with budegt reservation are:
+
+- `on_dispatch`, 
+- `on_start`
+- `free_cap`
+
+
+Looking at `on_dispatch` and its associated comments, we can see that when a job is dispatched, the number of reserved worker threads is incremented by 1. However, the budget required for the job isn't reserved until the job is actually running, seen in the `on_start` function.
+
+This means that during the time period between a job being dispatched and the job being executed, the manager isn't aware of the budget comitted to the disaptched job, explaining the behavior observed in tests such as `budget_wait` and `cpu_budget_limits_expensive_tasks`, where multiple jobs with their combined costs exceeding the budget were dispatched.
+
+With this, my first thought is to move the budget reservation logic from `on_start` to `on_dispatch`, so the worker and budget can be reserved at the same time. Seeing that the two functions utilize `struct Counters` and `impl Task` which are inherited from `recording.rs` and `workload.rs` respectively, I read through both files to better understand how their components are utilized in `on_start` and `on_dispatch`.
+
+### **Consultation**
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
