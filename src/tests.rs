@@ -309,3 +309,8 @@ fn compare_solution_with_baseline() {
         100.0 * (baseline - candidate) / baseline
     );
 }
+
+#[test]
+fn concurrent_execution() {
+    
+}

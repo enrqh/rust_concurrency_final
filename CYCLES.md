@@ -327,15 +327,25 @@ Compared to the original output, which took 140 ms to complete all 7 jobs, prope
 
 ## **12/5/26: Concurrency Regression Testing**
 
+### **Attempt**
+
 At this point, we have addressed and fixed all 3 of our main issues:
 
 - **resource reservation,** 
 - **manager termination**
 - **worker thread synchronization**
 
-However, one thing we are missing is explicit regression testing for concurrency. 
+However, one thing we are missing is explicit regression testing for concurrency, as despite the worker synchronization issue being present, none of the acceptance tests explicitly failed as a result of jobs being executed sequentially.
 
-### **Attempt**
+My intial approach is to add a test, `concurrent_execution`, to `src/tests.rs`, which will test for overlap with between two executing jobs.
+
+
+
+
+
+
+
+
 
 
 
