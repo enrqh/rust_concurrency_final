@@ -264,10 +264,78 @@ With this, temporary pauses between job arrivals no longer cause the manager to 
 
 ## **12/4/26: Worker Thread Synchronization**
 
+Now, having fixed the budget reservation and manager termination issues, all 17 of the acceptance tests are passing. However, as observed in the `cpu_budget_limits_expensive_tasks` test and metioned in the first issue in `README.md`, our jobs are executing sequentially instead of concurrently.
+
+### **Attempt**
+
+Looking at the `run_worker` function, we can see that it is responsible for receiving jobs, executing them, and recording their results.
+
+Looking specifically at the condition of the `while let loop`, we can see that the worker acquires a lock on the receiver in order to receive a job.
+
+My initial thought is that the issue may be related to how long the mutex remains locked, especially considering how the comment mentions that the lock is "only held for like a nanosecond". If the lock is being held throughout the execution of the job, the remaining workers will be unable to receive jobs until the current worker finishes executing its job, which would explain why we observe sequential execution of our jobs in the output of the `cpu_budget_limits_expensive_tasks` test.
+
+### **Consultation**
+
+After consultation regarding the behavior of mutexes within a `while let loop` in Rust, I learned that the mutex guard created within the condition does in fact remain active throughout the body of the loop.
+
+This means that the receiver remains locked not only while a worker is receiving a job, but also while the worker is executing the job. With this, the other workers are unable to receive jobs concurrently.
+
+The proposed solution is to separate the reception of a job from its execution by explicitly limiting the scope of the mutex guard.
+
+### **Implementation**
+
+For my implementation, I will replace the while let loop with a regular loop, receiving the job within a separate scope. Once the job has been received, the mutex guard will go out of scope, releasing the lock before the worker begins executing its job. With this, other workers should be able to receive and execute jobs while previously dispatched jobs are still being executed.
+
+Observing the output of `cpu_budget_limits_expensive_tasks` with this implementation:
+
+        [0 ms] Producer: ARRIVE task  1 Io
+        [0 ms] Producer: ARRIVE task  2 Io
+        [0 ms] Producer: ARRIVE task  3 Io
+        [0 ms] Producer: ARRIVE task  4 Io
+        [0 ms] Producer: ARRIVE task  5 Io
+        [0 ms] Producer: ARRIVE task  6 Io
+        [0 ms] Producer: ARRIVE task  7 Io
+        [0 ms] Producer: DONE
+        [0 ms] Manager: DISPATCH task  1 Io (20 ms, cost 35) | slots 1/8, budget 35/100
+        [0 ms] Manager: DISPATCH task  2 Io (20 ms, cost 35) | slots 2/8, budget 70/100
+        [0 ms] Manager: WAIT | 5 waiting, 6 free slots, 30 free budget
+        [1 ms] Worker 1: START task  1 Io
+        [1 ms] Worker 3: START task  2 Io
+        [21 ms] Worker 1: END task  1 | slots 1/8, budget 35/100
+        [21 ms] Manager: DISPATCH task  3 Io (20 ms, cost 35) | slots 2/8, budget 70/100
+        [21 ms] Worker 4: START task  3 Io
+        [22 ms] Worker 3: END task  2 | slots 1/8, budget 35/100
+        [22 ms] Manager: DISPATCH task  4 Io (20 ms, cost 35) | slots 2/8, budget 70/100
+        [22 ms] Manager: WAIT | 3 waiting, 6 free slots, 30 free budget
+        [22 ms] Worker 2: START task  4 Io
+        [41 ms] Worker 4: END task  3 | slots 1/8, budget 35/100
+        [41 ms] Manager: DISPATCH task  5 Io (20 ms, cost 35) | slots 2/8, budget 70/100
+        [41 ms] Worker 5: START task  5 Io
+        [42 ms] Worker 2: END task  4 | slots 1/8, budget 35/100
+        [43 ms] Manager: DISPATCH task  6 Io (20 ms, cost 35) | slots 2/8, budget 70/100
+        [43 ms] Manager: WAIT | 1 waiting, 6 free slots, 30 free budget
+        [43 ms] Worker 2: START task  6 Io
+        [62 ms] Worker 5: END task  5 | slots 1/8, budget 35/100
+        [62 ms] Manager: DISPATCH task  7 Io (20 ms, cost 35) | slots 2/8, budget 70/100
+        [62 ms] Worker 7: START task  7 Io
+        [63 ms] Worker 2: END task  6 | slots 1/8, budget 35/100
+        [82 ms] Worker 7: END task  7 | slots 0/8, budget 0/100
+        [82 ms] Monitor: pending 0, assigned 0, running 0, budget 0, completed 7
+
+Compared to the original output, which took 140 ms to complete all 7 jobs, properly releasing the mutex lock allows our jobs to execute concurrently, reducing the total completion time to 82 ms. This represents a reduction of 58 ms, or approximately 41.43% of the original completion time. Additionally, we can observe that multiple workers are now executing jobs simultaneously while still respecting the available budget of 100 units. With this, we have addressed the third remaining issue described in `README.md`.
 
 
+## **12/5/26: Concurrency Regression Testing**
 
+At this point, we have addressed and fixed all 3 of our main issues:
 
+- **resource reservation,** 
+- **manager termination**
+- **worker thread synchronization**
+
+However, one thing we are missing is explicit regression testing for concurrency. 
+
+### **Attempt**
 
 
 
