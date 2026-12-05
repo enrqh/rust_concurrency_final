@@ -63,7 +63,7 @@ impl Solution {
     pub(crate) fn free_cap(c: &Counters) -> Capacity {
         Capacity {
             slots: NUM_WORKERS - c.workers_reserved,
-            budget: 100 - c.cpu_reserved.min(100),
+            budget: 100 - c.cpu_reserved,
         }
     }
 

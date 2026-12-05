@@ -212,9 +212,17 @@ Looking at `on_dispatch` and its associated comments, we can see that when a job
 
 This means that during the time period between a job being dispatched and the job being executed, the manager isn't aware of the budget comitted to the disaptched job, explaining the behavior observed in tests such as `budget_wait` and `cpu_budget_limits_expensive_tasks`, where multiple jobs with their combined costs exceeding the budget were dispatched.
 
-With this, my first thought is to move the budget reservation logic from `on_start` to `on_dispatch`, so the worker and budget can be reserved at the same time. Seeing that the two functions utilize `struct Counters` and `impl Task` which are inherited from `recording.rs` and `workload.rs` respectively, I read through both files to better understand how their components are utilized in `on_start` and `on_dispatch`.
+With this, my first thought is to move the budget reservation logic from `on_start` to `on_dispatch`, so the worker and budget can be reserved at the same time. Here, I got stuck on how the various functions defined throughout the different files of the repo were being specifically utilized. Seeing that the two functions utilize `struct Counters` and `impl Task` which are inherited from `recording.rs` and `workload.rs` respectively, I read through both files to better understand how their components are utilized in `on_start` and `on_dispatch`.
 
 ### **Consultation**
+
+After consultation with tools such as ChatGPT, I was able to soldify my current assessment of the issues we're facing in regards to budget reservation. Reserving budget only when a worker begins executing a job creates a 'race condition' between the managers job dispatching, and the workers beginning to execute the jobs.
+
+Additionally, looking at `free_cap`, we can see how though `min(100)` prevents the budget from going negative, it is redundant in addressing the actual causes of the invalid budget reservation, so we can remove it.
+
+
+
+
 
 
 
