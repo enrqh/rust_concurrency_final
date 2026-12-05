@@ -337,7 +337,45 @@ At this point, we have addressed and fixed all 3 of our main issues:
 
 However, one thing we are missing is explicit regression testing for concurrency, as despite the worker synchronization issue being present, none of the acceptance tests explicitly failed as a result of jobs being executed sequentially.
 
-My intial approach is to add a test, `concurrent_execution`, to `src/tests.rs`, which will test for overlap with between two executing jobs.
+My intial approach is to add a test, `concurrent_execution`, to `src/tests.rs`, which will test for overlap with between two executing jobs. If the execution intervals of the jobs overlap, then we'll be able to confirm that they aren't executing sequentially. Though I was stuck a bit while creating the test from scratch, looking at the stucture of the other tests gave me some help.
+
+### **Consultation**
+
+After consultation, we can utilize the recorded starting and finishing times of each job to determine whether they overlap, which makes more sense than relying on the total completetion time of the workload, as execution times can vary by hardware.
+
+### **Implementation**
+
+For my implementation, I first renamed the test to `workers_concurrently_execute_tasks` to better match the naming convention of the other tests. The test submits 4 simultaneous jobs, each with a cost of 10 units and duration of 100 ms. Then, the test compares the execution intervals of the completed jobs in order to determine whether at least 2 different workers were concurrently executing jobs.
+
+**Test output:**
+
+    [0 ms] Producer: ARRIVE task  1 Io
+    [0 ms] Producer: ARRIVE task  2 Io
+    [0 ms] Manager: DISPATCH task  1 Io (100 ms, cost 10) | slots 1/8, budget 10/100
+    [0 ms] Manager: DISPATCH task  2 Io (100 ms, cost 10) | slots 2/8, budget 20/100
+    [0 ms] Producer: ARRIVE task  3 Io
+    [0 ms] Producer: ARRIVE task  4 Io
+    [0 ms] Producer: DONE
+    [0 ms] Manager: DISPATCH task  3 Io (100 ms, cost 10) | slots 3/8, budget 30/100
+    [1 ms] Manager: DISPATCH task  4 Io (100 ms, cost 10) | slots 4/8, budget 40/100
+    [1 ms] Worker 3: START task  4 Io
+    [1 ms] Worker 2: START task  2 Io
+    [2 ms] Worker 4: START task  3 Io
+    [5 ms] Worker 1: START task  1 Io
+    [101 ms] Worker 2: END task  2 | slots 3/8, budget 30/100
+    [101 ms] Monitor: pending 0, assigned 0, running 3, budget 30, completed 1
+    [102 ms] Worker 3: END task  4 | slots 2/8, budget 20/100
+    [102 ms] Worker 4: END task  3 | slots 1/8, budget 10/100
+    [105 ms] Worker 1: END task  1 | slots 0/8, budget 0/100
+    [105 ms] Monitor: pending 0, assigned 0, running 0, budget 0, completed 4
+
+From the test output, we can observe that all 4 workers begin executing their respective jobs within the first 5 ms, with all 4 jobs being completed within 105 ms. Additionally, as mentioned, the overlapping execution intervals demonstrate that our workers are in fact executing jobs concurrently. With this regression test, we'll be able to see whether or not additional changes to the manager adversely affect worker thread synchronization.
+
+
+
+
+
+
 
 
 

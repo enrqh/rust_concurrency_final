@@ -311,6 +311,31 @@ fn compare_solution_with_baseline() {
 }
 
 #[test]
-fn concurrent_execution() {
+fn workers_concurrently_execute_tasks() {
+    let mut jobs = tasks(4,10);
+
+    for job in jobs.iter_mut() {
+        job.duration_ms = 100;
+    }
     
+    let result = run_tasks(jobs, Duration::ZERO);
+
+    assert_eq!(result.counters.completed, 4);
+
+    let mut overlap = false;
+
+    for (i, first) in result.tasks.iter().enumerate() {
+        for second in result.tasks.iter().skip(i+1) {
+            if first.worker_id != second.worker_id
+            && first.start < second.finish
+            && second.start < first.finish
+            {
+                overlap=true;
+            }
+        }
+
+    }
+
+    assert!(overlap, "Expected multiple workers to concurrently execute tasks.");
+
 }
