@@ -124,7 +124,7 @@ Out of the 18 tests, we could see that 7 of them failed. With this, we can exami
         [140 ms] Worker 6: END task  7 | slots 0/8, budget 0/100
         [140 ms] Monitor: pending 0, assigned 0, running 0, budget 0, completed 7
     
-    From the output, we can see that despite the 8 workers, every job is being executed by worker 1, leaving the remaining 7 workers idle. With this, we are able to observe the worker thread and budget issues described in issues 1 and 2 respectively.
+    From the output, we can see that despite the 8 workers, only one worker is executing a job at any given time. Although workers 1, 2, and 6 are involved in executing the jobs, their execution intervals dont overlap, and all 7 jobs are executed sequentially, taking a total of 140 ms. With this, we are able to observe the worker thread and budget reservation issues described in issues 1 and 2 respectively.
 
 5. `producer_follows_a_scheduled_arrival_time`
 
@@ -185,7 +185,7 @@ Out of the 18 tests, we could see that 7 of them failed. With this, we can exami
 
 **What have we gathered?**
 
-From examining all of the failing tests, we are able to see how several of the failures are a result of the same 3 underlying described in `README.md`. The current system is doing things like dispatching jobs without preoperly reserving budget, failing to reject certain invalid scheduling, and terminating prematurely when dealing with intemittent workloads. Additionally, from the `cpu_budget_limits_expensive_tasks` test, we observed how all 7 jobs were sequentially executed by a single worker thread, despite 7 more worker threads being available.
+From examining all of the failing tests, we are able to see how several of the failures are a result of the same 3 underlying described in `README.md`. The current system is doing things like dispatching jobs without preoperly reserving budget, failing to reject certain invalid scheduling, and terminating prematurely when dealing with intemittent workloads. Additionally, from the `cpu_budget_limits_expensive_tasks` test, we observed how only one worker is executing a job at any given time, despite 7 more worker threads being available for work to be done concurrently.
 
 Another important observation to make is that even though we've observed worker threads not executing jobs concurrently, the other 10 tests are passing, indicating the need for additional regression testing to verify concurrent execution of our jobs, which would in turn verify that our passing tests are indicating our job manager behaving correctly.
 
@@ -219,6 +219,57 @@ With this, my first thought is to move the budget reservation logic from `on_sta
 After consultation with tools such as ChatGPT, I was able to soldify my current assessment of the issues we're facing in regards to budget reservation. Reserving budget only when a worker begins executing a job creates a 'race condition' between the managers job dispatching, and the workers beginning to execute the jobs.
 
 Additionally, looking at `free_cap`, we can see how though `min(100)` prevents the budget from going negative, it is redundant in addressing the actual causes of the invalid budget reservation, so we can remove it.
+
+### **Implementation**
+
+After implementing the budget reservation changes, we can observe that now we only have 3 failures, as the 4 tests `bad_policy`, `wake`, `budget_wait`, and `cpu_budget_limits_expensive_tasks` are now passing, 
+
+With this, there are only 3 remaining failing tests, which are:
+
+- `gap`
+- `producer_follows_a_scheduled_arrival_time`
+- `workers_accept_tasks_when_arrivals_are_slower_than_processing`
+
+From our earlier test analysis, we know that these tests were failing as a result of our job manager terminating prematurely when there happened to be pauses between the jobs being received.
+
+## **12/4/26: Manager Termination**
+
+### **Attempt**
+
+Now that the issues regarding budget reservation have been addressed, we can focus on the remaining 3 failing tests, all of which are related to the job manager terminating prematurely.
+
+Looking at `should_stop` in `solution.rs`, we can see that the function determines whether the job manager should terminate based on 3 conditions:
+
+- **e:** Whether the waiting queue is empty
+- **z:** Whether the producer is done submitting jobs
+- **d:** Whether all jobs that have arrived have been completed
+
+From the boolean expression being returned, we can see that the manager is able to terminate when nothing is waiting **AND** all currently arrived jobs are completed, even if the producer isn't done submitting jobs.
+
+This explains the behavior observed in the `gap`, `producer_follows_a_scheduled_arrival_time`, and `workers_accept_tasks_when_arrivals_are_slower_than_processing` tests.
+
+My initial approach is to simply remove the condition regarding the number of completed and arrived jobs, and only allow the manager to terminate when the waiting queue **AND** the producer is done submitting jobs.
+
+### **Consultation**
+
+After consultation, I was able to confirm that the current implementation does not distinguish between a temporary pause in job arrivals and the producer actually being done submitting jobs.
+
+For example, if the first job finishes executing before the second job arrives, both `c.completed` and `c.arrived` will be equal to **1**, causing **d** to evaluate to true, allowing the manager to terminate prematurely.
+
+### **Implementation**
+
+For my implementation, I simplified the function by changing the termination condition to only consider whether the waiting queue is empty **AND** the producer is done submitting jobs.
+
+With this, temporary pauses between job arrivals no longer cause the manager to terminate prematurely, causing the remaining 3 tests to pass.
+
+## **12/4/26: Worker Thread Synchronization**
+
+
+
+
+
+
+
 
 
 
