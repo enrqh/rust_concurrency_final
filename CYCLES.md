@@ -479,6 +479,34 @@ Looking at Jose's scheduling algorithm, I realized that instead of simply consid
 
 Though my implementation allowed cheaper jobs to bypass more expensive jobs, it did not consider how this could affect the distribution of CPU and I/O jobs throughout the workload.
 
+# Step 4: Reflection
+
+## **What did I learn?**
+
+Throughout working with the repo, I was able to get a better understanding of concurrency, particularly how mutexes are utilized to synchronize worker threads in Rust. One of the most interesting things I learned was how something as simple as the scope of a mutex guard could completely halt concurrent execution, despite the multiple worker threads being available.
+
+Additioanlly, I was able to see how using tests to drive my development allowed for an efficient workflow, as you can easily see what components of a project need to be fixed or adjusted. By examining the 7 initially failing tests, I was able to categorize them based on their underlying issues, allowing me to establish a more organized approach to addressing each of the 3 main complaints described in `README.md`.
+
+## **What was the most challenging?**
+
+The most challenging part of this project was attempting to further improve the completion time of the workload after addressing the 3 main issues. Though my First Fit implementation theoretically allowed for better utilization of our available resources, the results of my benchmarks did not reflect the improvement I initially expected.
+
+Having been working with tests that clearly allowed me to see whether functions were fixed solely based off of whether the test passed or failed, I was able to see how improving one aspect of an implementation does not necessarily translate into improving the overall performance of a system, especially when multiple factors can influence behavior.
+
+## **What suprised me?**
+
+One thing that initially suprised me was how all 17 acceptance tests were passing despite our worker threads still executing jobs sequentially. Had I relied exclusively on whether the tests were passing, I would have completely overlooked fixing concurrency, which is what the entire project is built around.
+
+Additionally, I was surprised at the extent to which our original fixes improved the completion time of the workload, decreasing from 299.499 seconds to 38.369 seconds in our recorded benchmarks, representing an observed reduction of approximately 87.19%.
+
+## **What would I do differently?**
+
+Given additional time, I would like to further experiment with scheduling algorithms, particularly after observing Jose's approach to prioritizing jobs based on the characteristics of the remaining workload. Rather than exclusively considering whether a job fits within the available resources, I would also consider its cost, duration, and how its execution could affect the remaining jobs. I believe this would be the final step in optimizing the time for job mananger to execute its tasks.
+
+Overall, following the 4 step process allowed me to approach the project in a more organized manner, breaking down a larger problem into smaller problems that could be individually investigated, addressed, and tested before moving on to the next.
+
+Without a doubt, I will continue to try and adapt this 4 step process to any software problems I come across, if I see it fit.
+
 
 
 
