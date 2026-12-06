@@ -371,6 +371,81 @@ For my implementation, I first renamed the test to `workers_concurrently_execute
 
 From the test output, we can observe that all 4 workers begin executing their respective jobs within the first 5 ms, with all 4 jobs being completed within 105 ms. Additionally, as mentioned, the overlapping execution intervals demonstrate that our workers are in fact executing jobs concurrently. With this regression test, we'll be able to see whether or not additional changes to the manager adversely affect worker thread synchronization.
 
+## **12/5/26: Performance Evaluation Checkpoint**
+
+Having implemented fixes for our 3 main issues, now is a good time to run the benchmark `cargo test --release compare_solution_with_baseline -- --ignored --nocapture`, which compares our policy implementation with `Baseline` on the same generated jobs and arrival times. 
+
+We will compare the results with the policy from the previous implementation of `solution.rs`, before we made any changes, to compare how much faster our new completion time is.
+
+After this, we will see whether or not adjusting `Policy` can further speed up our completion time.
+
+**Old Benchmark**
+
+    Same 1000 jobs | baseline 225.131 s | solution 299.499 s | time saved -33.03%
+
+**New Benchmark**
+
+    Same 1000 jobs | baseline 38.393 s | solution 38.369 s | time saved +0.06%
+
+Comparing the results of our old and new benchmarks, we can observe that the completion time of our `Solution` decreased from 299.499 seconds to 38.369 seconds, representing an observed reduction of approximately 87.19%.
+
+However, one interesting observation is that the completion time of `Baseline` also decreased significantly, despite us not making any direct changes to its scheduling policy.
+
+Looking further into `engine.rs`, we can see that both `Baseline` and `Solution` utilize the same underlying job execution mechanism, which calls functions defined in `solution.rs`, such as `on_dispatch`, `on_start`, `should_stop`, `free_cap`, and `run_worker`, explaining why our fixed improve the performance of `Baseline`.
+
+Additionally, we can observe that our current Solution performs almost identically to Baseline, with only a 0.06% reduction in completion time. With this, our next objective is to determine whether we can further reduce the completion time of our Solution by improving the scheduling algorithm.
+
+## **12/5/26: Scheduling Optimization**
+
+### **Attempt**
+
+Looking at the implementation of Policy in solution.rs, we can see that the 3 functions associated with our scheduling algorithm are:
+
+- `push`
+- `pop`
+- `len`
+
+Looking at `pop`, we can see that the current implementation only considers the first job in the waiting queue. If the first job cannot fit within the available resources, the function returns None, regardless of whether other jobs in the queue could fit.
+
+For example, if we have 30 available budget units and the first job in our queue requires 35 units, our manager will wait, even if there are several jobs behind it that only require 10 units each.
+
+With this, my initial approach is to modify pop so that instead of exclusively considering the first job, it can search through the waiting queue for a job that fits within the available resources.
+
+### **Consultation**
+
+After consultation, I learned that the behavior observed in our current FIFO implementation is referred to as 'head-of-line blocking'.
+
+One potential solution is to implement something called a First Fit scheduling algorithm, which searches through the waiting queue and selects the first job that satisfies the available resource constraints.
+
+However, this would in turn increase the worst-case time complexity of `pop` from `O(1)` to `O(n)`, though it could improve our overall completion time by allowing the manager to the budget and workers that are available.
+
+Another potential disadvantage of this implementation is that more expensive jobs could repeatedly be bypassed by cheaper jobs, introducing a fairness issue that was not present in our original FIFO implementation. For the sake of time, I will implement First Fit, which should speed up our completion time.
+
+### **Implementation**
+
+Looking at the new implementation, I utilize iter() and position() to search through our waiting queue for the first job that fits within the available resources. If an eligible job is found, I will utilize remove() to remove and return the job at its respective index.
+
+Running `cargo test --all-targets`, we can see the chnages did not adversly affect any previous changes:
+
+    test result: ok. 18 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.61s
+
+Running `cargo test --release compare_solution_with_baseline -- --ignored --nocapture`, looking at the results:
+
+    Same 1000 jobs | baseline 39.515 s | solution 39.735 s | time saved -0.56%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
