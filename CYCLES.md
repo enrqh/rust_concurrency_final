@@ -503,9 +503,9 @@ Additionally, I was surprised at the extent to which our original fixes improved
 
 Given additional time, I would like to further experiment with scheduling algorithms, particularly after observing Jose's approach to prioritizing jobs based on the characteristics of the remaining workload. Rather than exclusively considering whether a job fits within the available resources, I would also consider its cost, duration, and how its execution could affect the remaining jobs. I believe this would be the final step in optimizing the time for job mananger to execute its tasks.
 
-Overall, following the 4 step process allowed me to approach the project in a more organized manner, breaking down a larger problem into smaller problems that could be individually investigated, addressed, and tested before moving on to the next.
+Overall, following the 0-4 step process allowed me to approach the project in a more organized manner, breaking down a larger problem into smaller problems that could be individually investigated, addressed, and tested before moving on to the next.
 
-Without a doubt, I will continue to try and adapt this 4 step process to any software problems I come across, if I see it fit.
+Without a doubt, I will continue to incorporate this process into other software development projects when applicable, particularly when working with unfamlilar codebases or complex problems.
 
 
 
