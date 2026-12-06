@@ -461,7 +461,23 @@ Additionally, though we both experimented with First Fit as an alternative to ou
 
 Looking at Danny's regression test, I realized that we could extend our concurrency testing beyond simply verifying that multiple workers are executing jobs concurrently, and instead verify whether we are utilizing all of our available worker threads when the sufficient resources are available.
 
+## **Peer 2: Jose Arce Camet**
 
+Similar to with Danny, comparing my approach to Jose's, we both addressed the 3 main issues in the same order, starting with budget reservation, then early manager termination, and finishing with worker thread synchronization.
+
+### **What we did different?**
+
+One of the main differences between our implementations was how we approached scheduling optimization. While my implementation of First Fit simply selected the first job that fit within the available resources, Jose implemented a scheduling algorithm that utilized separate queues for CPU and I/O jobs.
+
+Unlike mine and Danny's First Fit implementation, which did not consistently improve completion time, Jose's implementation achieved a reduction in completion time of approximately 8-9% compared to Baseline across his 2 benchmarks.
+
+Additionally, while I implemented a single regression test explicitly for concurrency, Jose implemented 8 additional tests covering budget reservation, manager termination, concurrency, and the behavior of his scheduling algorithm.
+
+### **What could I gather?**
+
+Looking at Jose's scheduling algorithm, I realized that instead of simply considering whether a job fits within the available resources, we could also consider the characteristics of the remaining workload when determining which jobs to prioritize, which would likely explain why the First Fit implementation did not consistently improve completion time. 
+
+Though my implementation allowed cheaper jobs to bypass more expensive jobs, it did not consider how this could affect the distribution of CPU and I/O jobs throughout the workload.
 
 
 
