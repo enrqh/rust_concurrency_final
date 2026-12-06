@@ -433,6 +433,23 @@ Running `cargo test --release compare_solution_with_baseline -- --ignored --noca
 
     Same 1000 jobs | baseline 39.515 s | solution 39.735 s | time saved -0.56%
 
+Seeing how the results were very similar, I ran the test two more times and recorded the result:
+
+    Same 1000 jobs | baseline 40.016 s | solution 38.471 s | time saved +3.86%
+
+    Same 1000 jobs | baseline 39.183 s | solution 41.349 s | time saved -5.53%
+
+
+Looking at the 3 test results, we can see how First Fit doesn't improve our average completion time, in fact, it is slightly slower. Across the 3 benchmarks, `Baseline` had an average completion time of 39.571 seconds, while our `Solution` had an average completion time of 39.852 seconds, making First Fit approximately 0.71% slower on average.
+
+With this, I decided to revert `Policy` to its original implementation, which would largely conclude our engagement with `solution.rs`.
+
+
+
+
+
+
+
 
 
 
