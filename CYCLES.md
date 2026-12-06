@@ -444,6 +444,24 @@ Looking at the 3 test results, we can see how First Fit doesn't improve our aver
 
 With this, I decided to revert `Policy` to its original implementation, which would largely conclude our engagement with `solution.rs`.
 
+# Step 3: Discourse
+
+## **Peer 1: Danny McClain**
+
+Comparing my approach to Danny's, I could see that we had a very similar approach to solving the 3 main issues, and also solved them in the same order, starting with budget reservation, then early manager termination, and finishing with worker thread synchronization.
+
+### **What we did different?**
+
+One of the main differences between our implementations was how we approached our regression testing. While my test submits 4 simultaneous jobs and checks whether the execution intervals of at least 2 different workers overlap, Danny's test submits 8 simultaneous jobs and compares the latest starting time with the earliest finishing time to determine whether all 8 jobs were executing concurrently.
+
+Additionally, though we both experimented with First Fit as an alternative to our original FIFO scheduling algorithm, I ran 3 benchmarks to further evaluate its performance, however, we both still ended up reverting back to FIFO.
+
+
+### **What could I gather?**
+
+Looking at Danny's regression test, I realized that we could extend our concurrency testing beyond simply verifying that multiple workers are executing jobs concurrently, and instead verify whether we are utilizing all of our available worker threads when the sufficient resources are available.
+
+
 
 
 
